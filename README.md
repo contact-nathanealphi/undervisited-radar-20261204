@@ -1,20 +1,33 @@
 # Undervisited Radar
 
-Entry for the make.fun bounty "Undervisited Radar: Rank the Next Roblox
-Breakout".
+A small forecaster for the make.fun "Undervisited Radar" bounty: given one
+snapshot of game records, it ranks the games still under 25,000 total visits
+by how likely they are to pass 100,000 visits within the next 30 days.
 
-`main.py` (Python 3.13, standard library only) reads one snapshot JSON from
-`/input/<id>.in` and writes a ranked list of at most 10 eligible game ids
-(visits < 25,000) to `/output/<id>.out`: the games most likely to pass
-100,000 visits within the next 30 days, likeliest first.
+## How it works
 
-Method in brief: each game gets a breakout probability from a small logistic
-model over features of its 14-day visit series — current level versus the
-daily rate it needs, log-linear growth slope (overall, recent, and relative
-to the platform drift read from established games in the same snapshot), a
-30-day projection margin with stickiness-based growth decay (favorites per
-visit and session length), spike and consistency terms. The list length is
-chosen to maximize the expected discounted score for the week type implied
-by the platform drift; a strongly shrinking week yields an empty list.
+For each game the program cleans the 14-day visit history (pre-release zero
+days dropped) and derives a log-growth slope, a recent 7-day slope, a
+recency-weighted level, a one-day-spike flag, the share of up days, and a
+stickiness score from favourite share and session length (z-scored within
+the snapshot). The platform drift — the median slope of established games —
+sets the week's regime: strongly negative drift means an empty answer.
 
-Deterministic, no network, runs in well under the per-case time cap.
+A fitted logistic model combines these signals with a 30-day projection
+(growth decays geometrically, slower for stickier games) into a breakout
+probability per eligible game. Picks are ordered by probability, and the
+list length (0–10) is chosen to maximise the expected discounted gain
+under the scoring rule, using a drift-dependent estimate of how many
+breakouts the week holds.
+
+## Usage
+
+`main.py` (Python 3.13, standard library only) reads every `*.in` file in
+the input directory (`$MAKEFUN_INPUT_DIR`, default `/input`) and writes a
+matching `*.out` JSON file `{"ranked": [...]}` to the output directory
+(`$MAKEFUN_OUTPUT_DIR`, default `/output`). Output is deterministic and
+stays valid (an empty list) even for malformed input.
+
+## License
+
+MIT — see `LICENSE`.
