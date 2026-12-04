@@ -1,46 +1,65 @@
-# Undervisited Radar
+[![make.fun](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/contact-nathanealphi/undervisited-radar-20261204/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/contact-nathanealphi/undervisited-radar-20261204/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-A small forecaster for the make.fun "Undervisited Radar" bounty: given one
-snapshot of game records, it ranks the games still under 25,000 total visits
-by how likely they are to pass 100,000 visits within the next 30 days.
+# Undervisited Radar v3 — Regime-Blend Breakout Ranker
 
-## How it works (v2)
+Program offline yang memberi peringkat game Roblox "undervisited" (di bawah
+25.000 visits) yang paling mungkin menembus 100.000 visits dalam 30 hari
+ke depan. Program membaca snapshot JSON (`*.in`), lalu menulis daftar
+peringkat (`{"ranked": [...]}`) ke file `*.out` yang bersesuaian.
 
-For each game the program cleans the daily-visit history (pre-release zero
-days dropped, the window trimmed to the game's age) and derives 28 signals:
-log-growth slopes over the full window, 7 days and 3 days; a
-recency-weighted level; a one-day-spike flag; the share of up days; the
-volatility of daily log changes; recent-versus-earlier momentum; peak
-recency; favourite share and session length z-scored across the snapshot
-(their average is the stickiness score); percentiles of slope, level and
-7-day slope inside the eligible pool; and three 30-day projection margins
-that compare a geometrically decaying growth projection (slower decay for
-stickier games) against the visits still needed to reach 100,000. The
-platform drift — the median slope of established games — sets the week's
-regime: a drift below −0.0168 means an empty answer.
+## Cara kerja
 
-Two fitted models read those features, with their weights shipped as the
-plain-text data file `model.json`: a gradient-boosted tree ensemble
-(three seeds of 60 trees, bagged by rank) and a logistic regression.
-Their rank scores are blended 0.75 / 0.25, games are ordered by the blend,
-and the list length (1–10) is chosen to maximise the expected discounted
-gain under the scoring rule, using a drift-dependent estimate of how many
-breakouts the week holds.
+Untuk setiap game, program merangkum riwayat kunjungan hariannya menjadi
+sinyal-sinyal ringkas: tren log kunjungan (jangka pendek dan seminggu),
+level kunjungan terkini, pola lonjakan dan penurunan setelah puncak,
+keteraturan naik-turun, serta keterikatan pemain (rasio favorit dan lama
+sesi, distandardisasi terhadap seluruh snapshot). Dari sinyal itu program
+juga memproyeksikan pertumbuhan 30 hari dengan laju yang meluruh secara
+bertahap, lalu membandingkan proyeksi tersebut dengan sisa kunjungan yang
+dibutuhkan untuk mencapai 100.000.
 
-On the 12 public practice snapshots v2 scores between 0.47 and 1.00 per
-case (mean 0.73), passing every case's bar, including the three
-no-breakout weeks answered with an empty list.
+Pasar secara keseluruhan diringkas dalam satu angka "drift", yaitu median
+tren game-game besar (25.000 visits ke atas). Drift menentukan rezim:
 
-## Usage
+- **Pasar tenang atau naik** (drift di atas −0,0017): dipakai model v3
+  dengan 50 fitur. Model ini menggabungkan kantong (bag) pohon
+  gradient-boosting dari 15 benih acak dengan regresi logistik: tiap
+  benih memberi skor peringkat, rata-ratanya diperingkat ulang sekali
+  lagi, lalu hasil peringkat ulang itu dicampur dengan skor peringkat
+  logistik dengan bobot 0,75 berbanding 0,25.
+  Fitur tambahannya mencakup kekuatan statistik tren, kualitas kecocokan
+  garis tren, perilaku setelah puncak, dan interaksi tren dengan drift.
+- **Pasar menurun** (drift −0,0017 atau di bawahnya): dipakai model v2
+  dengan 28 fitur inti dan 3 benih pohon, yang lebih konservatif untuk
+  kondisi tersebut.
+- **Pasar jatuh tajam** (drift di bawah −0,017): program mengembalikan
+  daftar kosong, karena pada kondisi seperti itu hampir tidak ada game
+  kecil yang benar-benar menembus ambang.
 
-`main.py` (Python 3.13, standard library only) reads every `*.in` file in
-the input directory (`$MAKEFUN_INPUT_DIR`, default `/input`) and writes a
-matching `*.out` JSON file `{"ranked": [...]}` to the output directory
-(`$MAKEFUN_OUTPUT_DIR`, default `/output`). It loads its fitted weights
-from `model.json` in the same directory. Output is deterministic, runs in
-well under a second per snapshot, and stays valid (an empty list) even
-for malformed input.
+Panjang daftar hasil tidak tetap. Program menimbang kandidat teratas
+dengan diskon posisi (kandidat di peringkat lebih bawah bernilai lebih
+kecil) dan memilih panjang daftar yang memaksimalkan nilai harapan
+terdiskon, dengan jumlah breakout yang diharapkan menyesuaikan drift
+pasar. Hasilnya: daftar pendek dan selektif saat pasar lesu, lebih
+panjang saat pasar menguat.
 
-## License
+## Menjalankan
 
-MIT — see `LICENSE`.
+```sh
+MAKEFUN_INPUT_DIR=<dir-input> MAKEFUN_OUTPUT_DIR=<dir-output> python3 main.py
+```
+
+Tanpa variabel lingkungan, program membaca dari `/input` dan menulis ke
+`/output`. Bobot model dimuat dari `model.json` di direktori yang sama
+dengan `main.py`. Hanya pustaka standar Python yang dipakai; program
+deterministik dan tidak pernah gagal total — input yang rusak
+menghasilkan daftar kosong untuk file tersebut.
+
+## Berkas
+
+- `main.py` — implementasi peringkat.
+- `model.json` — konstanta model terlatih (pohon, bobot logistik, dan
+  parameter pencampuran rezim).
+- `LICENSE` — lisensi MIT.
