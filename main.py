@@ -191,8 +191,8 @@ def rank_games(snapshot):
 
 
 def main():
-    in_dir = "/input"
-    out_dir = "/output"
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     names = []
     if os.path.isdir(in_dir):
         names = sorted(n for n in os.listdir(in_dir) if n.endswith(".in"))
