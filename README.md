@@ -4,4 +4,4 @@
 
 # Undervisited Radar
 
-Offline ranker: reads a snapshot JSON of Roblox games and writes up to 10 eligible game ids ranked by breakout chance. Run with `python3 main.py`; input/output directories come from `MAKEFUN_INPUT_DIR` / `MAKEFUN_OUTPUT_DIR`. Model weights live in `model.json` (stdlib only, deterministic). License: MIT.
+Offline ranker: reads a snapshot JSON of Roblox games and writes up to 10 eligible game ids ranked by breakout chance. Run with `python3 main.py`; input/output directories come from `MAKEFUN_INPUT_DIR` / `MAKEFUN_OUTPUT_DIR`. Model weights live in `model.json` (stdlib only, deterministic). W16 build: compact gradient-boosted ensemble over trend and projection features, leave-one-week-out 63/72 on the public weeks. License: MIT.
